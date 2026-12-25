@@ -14,7 +14,7 @@ header a{color:#d3f3e8}
 header img{width:60px;height:60px;display:block;margin:10px auto 4px}
 h1{margin:0;font-size:26px}
 main{max-width:560px;margin:0 auto;padding:14px 16px 40px}
-#stages{display:none}
+#stages{display:flex;gap:8px}
 button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer;background:#146c55;color:#fff;padding:11px}
 #stages button{flex:1;font-weight:700;padding:11px 4px}
 #stages button[aria-pressed="false"]{background:#dcece6;color:#4d6e63}
@@ -35,7 +35,7 @@ li a{font-size:13px;white-space:nowrap;color:#146c55}
 <a href="https://diggo92002.github.io/site-map/">← 回網站地圖</a>
 <img src="icon.svg" alt="">
 <h1>高中學習地圖</h1>
-<div>高一到高三，每一科分開</div>
+<div>高一、高二、高三分開，每一科分開</div>
 </header>
 <main>
 <div id="stages"></div>
@@ -65,14 +65,21 @@ const DATA = {
 const $ = id => document.getElementById(id);
 let done = {};
 try { done = JSON.parse(localStorage.getItem('study-done')) || {}; } catch {}
-let stage = Object.keys(DATA)[0];
+// 依年級拆成三個分頁；「高二、高三（選修）」兩邊都會出現
+const BY_GRADE = {};
+for (const grade of ['高一','高二','高三']){
+  BY_GRADE[grade] = {};
+  for (const [subject, years] of Object.entries(DATA['高中']))
+    BY_GRADE[grade][subject] = Object.fromEntries(Object.entries(years).filter(([g]) => g.includes(grade)));
+}
+let stage = '高一';
 
-const keysOf = subject => Object.entries(DATA[stage][subject]).flatMap(([g, t]) => t.split('、').map(u => `${stage}/${subject}/${g}/${u}`));
+const keysOf = subject => Object.entries(BY_GRADE[stage][subject]).flatMap(([g, t]) => t.split('、').map(u => `高中/${subject}/${g}/${u}`));
 function show(){
   $('list').hidden = false; $('detail').hidden = true;
   for (const b of $('stages').children) b.setAttribute('aria-pressed', b.textContent === stage);
   $('subjects').textContent = '';
-  for (const subject of Object.keys(DATA[stage])){
+  for (const subject of Object.keys(BY_GRADE[stage])){
     const keys = keysOf(subject);
     const b = document.createElement('button');
     b.innerHTML = `<b>${subject}</b><small>完成 ${keys.filter(k => done[k]).length}／${keys.length}</small>`;
@@ -84,11 +91,11 @@ function openSubject(subject){
   $('list').hidden = true; $('detail').hidden = false;
   $('name').textContent = `${stage}｜${subject}`;
   $('units').textContent = '';
-  for (const [grade, text] of Object.entries(DATA[stage][subject])){
+  for (const [grade, text] of Object.entries(BY_GRADE[stage][subject])){
     const h = document.createElement('h3'); h.textContent = grade;
     const ul = document.createElement('ul');
     for (const unit of text.split('、')){
-      const key = `${stage}/${subject}/${grade}/${unit}`;
+      const key = `高中/${subject}/${grade}/${unit}`;
       const li = document.createElement('li');
       li.innerHTML = `<label><input type="checkbox">${unit}</label><a target="_blank" rel="noopener">找影片 ↗</a>`;
       const box = li.querySelector('input'); box.checked = !!done[key];
@@ -96,7 +103,7 @@ function openSubject(subject){
         done[key] = box.checked;
         try { localStorage.setItem('study-done', JSON.stringify(done)); } catch {}
       };
-      const words = `${stage === '高中' ? grade.slice(0, 2) : stage === '國中' ? '國中' : '國小六年級'} ${subject.split(' ')[1]} ${unit}`;
+      const words = `${stage} ${subject.split(' ')[1]} ${unit}`;
       li.querySelector('a').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(words);
       ul.append(li);
     }
@@ -104,7 +111,7 @@ function openSubject(subject){
   }
   scrollTo(0, 0);
 }
-for (const s of Object.keys(DATA)){
+for (const s of Object.keys(BY_GRADE)){
   const b = document.createElement('button'); b.textContent = s;
   b.onclick = () => { stage = s; show(); };
   $('stages').append(b);
